@@ -433,6 +433,11 @@ body.chatting #mapBtn,body.bagopen #mapBtn{visibility:hidden}
   font:700 17px "Pixelify Sans",monospace;box-shadow:0 4px 0 #2b2b2b;touch-action:none;cursor:pointer}
 #spdBox button.sel{background:linear-gradient(#eafcff,#bfe9f0);color:#16383f;border-color:#1d4a52;box-shadow:0 4px 0 #1d4a52,0 0 10px rgba(95,227,227,.6)}
 #spdBox button.down{transform:translateY(3px);box-shadow:0 1px 0 #2b2b2b}
+#start .nmbox{display:flex;flex-direction:column;align-items:center;gap:6px}
+#start .nmbox label{font:700 16px "Pixelify Sans",monospace;color:#ffe7a8;text-shadow:2px 2px 0 #2a170c}
+#nmIn{width:min(260px,70vw);font:700 20px "Pixelify Sans",monospace;text-align:center;padding:10px 12px;border:3px solid #2b2b2b;border-radius:10px;background:#fff8e6;color:#2a170c;box-shadow:0 4px 0 #2b2b2b;outline:none}
+#nmIn:focus{border-color:#1d4a52;box-shadow:0 4px 0 #1d4a52,0 0 10px rgba(95,227,227,.6)}
+#nmErr{min-height:18px;font:700 13px "Pixelify Sans",monospace;color:#ff9a8a}
 #houseBtn{position:fixed;left:50%;bottom:calc(20px + var(--sb));transform:translateX(-50%);z-index:5;display:none;align-items:center;gap:10px;padding:8px 18px 8px 12px;
   border:3px solid #2b2b2b;border-radius:12px;background:linear-gradient(#f4f4f4,#c9c9c9);box-shadow:0 5px 0 #2b2b2b,0 0 14px rgba(255,230,150,.5);font:700 18px "Pixelify Sans",monospace;color:#2b2b2b;touch-action:none;cursor:pointer}
 #houseBtn.show{display:flex}#houseBtn.down{transform:translateX(-50%) translateY(4px);box-shadow:0 1px 0 #2b2b2b}
@@ -595,7 +600,7 @@ body.bagopen #stk,body.bagopen #stkZone,body.bagopen #spdBox,body.chatting #stk,
   <div class="winfo"><span id="bagTxt"></span><button id="bagDrop" class="pbtn" style="display:none">Tirar</button><button id="bagAct" class="pbtn">Equipar</button></div>
   <div id="bagMsg"></div>
 </div></div>
-<div id="start" class="ov open"><div class="startc"><div class="st1">El Pueblo</div><button id="startBtn" class="pbtn alt">▶ Toca para jugar</button></div></div>
+<div id="start" class="ov open"><div class="startc"><div class="st1">El Pueblo</div><div class="nmbox"><label for="nmIn">Tu nombre</label><input id="nmIn" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Escribe tu nombre"><div id="nmErr"></div></div><button id="startBtn" class="pbtn alt">▶ Entrar al juego</button></div></div>
 <div id="toast"></div>
 <div id="loading">Cargando…</div>
 <script>
@@ -2435,7 +2440,9 @@ function render(){
   }
   const fc=DRG.ready?ctxF:ctx;
   drawSigns(fc,camXd,camYd); drawNPCLabels2(fc,camXd,camYd);
-  if(mySay){ BC=fc; const u=Math.max(2,Math.round(DPR*1.4)), hh=DRG.ready?DRG.heightPx():26; drawBubble(mySay,px,py-hh*S-6*u,u,true); }
+  { const u=uiU(), hh=DRG.ready?DRG.heightPx():26, X=px, Y=py-Math.round((hh+6)*S); fc.textAlign='center'; fc.textBaseline='alphabetic';
+    fc.font=`700 ${7*u}px ${FONT}`; const t=P1.name; fc.fillStyle='#14101a'; for(const [a,b] of [[-1,0],[1,0],[0,-1],[0,1],[1,1]]) fc.fillText(t,X+a*u,Y+b*u); fc.fillStyle='#ffe7a8'; fc.fillText(t,X,Y); }
+  if(mySay){ BC=fc; const u=Math.max(2,Math.round(DPR*1.4)), hh=DRG.ready?DRG.heightPx():26; drawBubble(mySay,px,py-Math.round((hh+6)*S)-10*u,u,true); }
   if(SETTINGS.fps){ fc.fillStyle='#fff'; fc.font=(12*DPR)+'px monospace'; fc.fillText(fpsTxt,10*DPR,cv.height-10*DPR); }
 }
 const DUMMY_KEYS=DUMMY.map(c=>({img:c}));
@@ -2526,8 +2533,15 @@ window.DRG=DRG;
 // ---------- inicio ----------
 buildSettings(); buildPad(); buildBank(); buildBag(); updateMoney(); buildSocial(); hookMap(); buildHouses();
 { const st=document.getElementById('start');
-  const go=e=>{ e.preventDefault(); musicUnlocked=true; audio(); updateMusic(); tick(true); st.classList.remove('open'); };
-  document.getElementById('startBtn').addEventListener('pointerup',go); st.addEventListener('pointerup',go); }
+  const nm=document.getElementById('nmIn'), err=document.getElementById('nmErr');
+  try{ nm.value=localStorage.getItem('pueblo_nombre')||''; }catch(_){}
+  ['keydown','keyup'].forEach(ev=>nm.addEventListener(ev,e=>{ e.stopPropagation(); if(ev==='keydown'&&e.key==='Enter') go(e); }));
+  function go(e){ e.preventDefault(); const v=nm.value.replace(/[<>&"'`]/g,'').replace(/\s+/g,' ').trim().slice(0,14);
+    if(v.length<2){ err.textContent='Escribe un nombre (mínimo 2 letras)'; nm.focus(); tick(false); return; }
+    P1.name=v; try{ localStorage.setItem('pueblo_nombre',v); }catch(_){}
+    nm.blur(); musicUnlocked=true; audio(); updateMusic(); tick(true); st.classList.remove('open'); uiOpen=false; }
+  uiOpen=true;
+  document.getElementById('startBtn').addEventListener('pointerup',go); }
 addEventListener('resize',()=>resize());
 buildMap(); buildGround();
 P1.x=SPAWN.x; P1.y=SPAWN.y; P1.ti=Math.floor(P1.x/TILE); P1.tj=Math.floor(P1.y/TILE);
